@@ -1,0 +1,46 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
+
+export interface AttendanceRecord {
+  _id?: string;
+  studentId: string;
+  studentName: string;
+  courseCode: string;
+  date: string;
+  status: AttendanceStatus;
+  remarks?: string;
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class AttendanceService {
+  private http = inject(HttpClient);
+  private apiUrl = 'http://localhost:3000/api/attendance';
+
+  getRecords(courseCode?: string, status?: string): Observable<AttendanceRecord[]> {
+    let params = new HttpParams();
+    if (courseCode && courseCode.trim()) {
+      params = params.set('courseCode', courseCode.trim());
+    }
+    if (status && status !== 'All') {
+      params = params.set('status', status);
+    }
+    return this.http.get<AttendanceRecord[]>(this.apiUrl, { params });
+  }
+
+  createRecord(record: AttendanceRecord): Observable<AttendanceRecord> {
+    return this.http.post<AttendanceRecord>(this.apiUrl, record);
+  }
+
+  updateRecord(id: string, record: Partial<AttendanceRecord>): Observable<AttendanceRecord> {
+    return this.http.put<AttendanceRecord>(`${this.apiUrl}/${id}`, record);
+  }
+
+  deleteRecord(id: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.apiUrl}/${id}`);
+  }
+}

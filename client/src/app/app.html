@@ -1,0 +1,190 @@
+@if (!auth.isLoggedIn()) {
+  <app-auth-box />
+} @else {
+  <div class="page">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <span>
+        Professor: <strong>{{ auth.currentProfessor()?.fullName }}</strong>
+        @if (auth.currentProfessor()?.department) {
+          ({{ auth.currentProfessor()?.department }})
+        }
+      </span>
+      <button type="button" class="btn ghost" (click)="logout()">Log Out</button>
+    </div>
+
+    <header class="header">
+      <div>
+        <h1>Student Attendance System</h1>
+        <p class="subtitle">CSAPPD1 • Angular + Express + MongoDB Atlas</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Total</span><strong>{{ summary().total }}</strong></div>
+        <div class="stat present"><span>Present</span><strong>{{ summary().present }}</strong></div>
+        <div class="stat late"><span>Late</span><strong>{{ summary().late }}</strong></div>
+        <div class="stat absent"><span>Absent</span><strong>{{ summary().absent }}</strong></div>
+        <div class="stat excused"><span>Excused</span><strong>{{ summary().excused }}</strong></div>
+      </div>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="alert error">{{ errorMessage() }}</div>
+    }
+    @if (successMessage()) {
+      <div class="alert success">{{ successMessage() }}</div>
+    }
+
+    <section class="card">
+      <h2>{{ editingId() ? 'Edit Attendance Record' : 'Log Attendance' }}</h2>
+      <form (ngSubmit)="saveRecord()" class="form-grid">
+        <label>
+          Student ID
+          <input
+            type="text"
+            name="studentId"
+            [(ngModel)]="formData.studentId"
+            placeholder="e.g. 20246992"
+            required
+          />
+        </label>
+
+        <label>
+          Student Name
+          <input
+            type="text"
+            name="studentName"
+            [(ngModel)]="formData.studentName"
+            placeholder="e.g. Zander Longno"
+            required
+          />
+        </label>
+
+        <label>
+          Course Code
+          <input
+            type="text"
+            name="courseCode"
+            [(ngModel)]="formData.courseCode"
+            placeholder="e.g. CSAPPD1"
+            required
+          />
+        </label>
+
+        <label>
+          Date
+          <input
+            type="date"
+            name="date"
+            [(ngModel)]="formData.date"
+            required
+          />
+        </label>
+
+        <label>
+          Status
+          <select name="status" [(ngModel)]="formData.status">
+            @for (st of statuses; track st) {
+              <option [value]="st">{{ st }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Remarks
+          <input
+            type="text"
+            name="remarks"
+            [(ngModel)]="formData.remarks"
+            placeholder="Optional note"
+          />
+        </label>
+
+        <div class="form-actions">
+          <button type="submit" class="btn primary">
+            {{ editingId() ? 'Update Record' : 'Add Record' }}
+          </button>
+          @if (editingId()) {
+            <button type="button" class="btn ghost" (click)="cancelEdit()">Cancel</button>
+          }
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2>Attendance Records</h2>
+        <div class="filters">
+          <input
+            type="text"
+            placeholder="Filter course (e.g. CSAPPD1)"
+            [ngModel]="filterCourse()"
+            (ngModelChange)="filterCourse.set($event); loadRecords()"
+          />
+          <select
+            [ngModel]="filterStatus()"
+            (ngModelChange)="filterStatus.set($event); loadRecords()"
+          >
+            <option value="All">All Statuses</option>
+            @for (st of statuses; track st) {
+              <option [value]="st">{{ st }}</option>
+            }
+          </select>
+          <button type="button" class="btn ghost" (click)="filterCourse.set(''); filterStatus.set('All'); loadRecords()">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <p class="empty">Loading attendance records...</p>
+      } @else if (records().length === 0) {
+        <p class="empty">No attendance records match the current filter.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Name</th>
+                <th>Course</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (rec of records(); track rec._id) {
+                <tr>
+                  <td class="mono">{{ rec.studentId }}</td>
+                  <td>{{ rec.studentName }}</td>
+                  <td class="mono">{{ rec.courseCode }}</td>
+                  <td class="mono">{{ rec.date }}</td>
+                  <td>
+                    <select
+                      class="status-select"
+                      [class.s-present]="rec.status === 'Present'"
+                      [class.s-absent]="rec.status === 'Absent'"
+                      [class.s-late]="rec.status === 'Late'"
+                      [class.s-excused]="rec.status === 'Excused'"
+                      [ngModel]="rec.status"
+                      (ngModelChange)="quickStatusChange(rec, $event)"
+                    >
+                      @for (st of statuses; track st) {
+                        <option [value]="st">{{ st }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>{{ rec.remarks || '—' }}</td>
+                  <td class="actions-cell">
+                    <button type="button" class="btn small" (click)="startEdit(rec)">Edit</button>
+                    <button type="button" class="btn small danger" (click)="deleteRecord(rec)">Delete</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+}

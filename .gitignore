@@ -1,0 +1,13 @@
+# Dependencies
+**/node_modules/
+client/node_modules/
+
+# Environment variables & secrets
+.env
+server/.env
+client/.env
+
+# Build & cache outputs
+client/.angular/
+client/dist/
+*.log   
