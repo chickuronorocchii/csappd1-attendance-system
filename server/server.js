@@ -9,13 +9,30 @@ import studentRoutes from './routes/studentRoutes.js';
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+const allowedOrigins = [
+  process.env.CLIENT_ORIGIN,
+  'https://csappd1-attendance-system.vercel.app',
+]
+  .filter(Boolean)
+  .map((url) => url.trim().replace(/\/+$/, ''));
+
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+      if (!origin) {
         return callback(null, true);
       }
-      return callback(new Error('Not allowed by CORS'));
+
+      const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+      const isAllowed =
+        allowedOrigins.includes(normalizedOrigin) ||
+        /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(normalizedOrigin);
+
+      if (isAllowed) {
+        return callback(null, true);
+      }
+
+      return callback(null, false);
     },
   })
 );
