@@ -3,15 +3,18 @@ import Attendance from '../models/Attendance.js';
 
 const router = express.Router();
 
-// GET all attendance records (supports optional ?courseCode= and ?status= filters)
+// GET all attendance records (supports optional ?courseCode=, ?status=, and ?date= filters)
 router.get('/', async (req, res) => {
   try {
     const filter = {};
-    if (req.query.courseCode) {
+    if (req.query.courseCode && req.query.courseCode.trim()) {
       filter.courseCode = req.query.courseCode.trim().toUpperCase();
     }
-    if (req.query.status) {
+    if (req.query.status && req.query.status.trim() && req.query.status !== 'All') {
       filter.status = req.query.status.trim();
+    }
+    if (req.query.date && req.query.date.trim()) {
+      filter.date = req.query.date.trim();
     }
 
     const records = await Attendance.find(filter).sort({ date: -1, createdAt: -1 });
@@ -34,10 +37,42 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST create a new attendance record
+// POST create or update (upsert) an attendance record for studentId + courseCode + date
 router.post('/', async (req, res) => {
   try {
-    const record = await Attendance.create(req.body);
+    const studentId = (req.body.studentId || '').trim();
+    const studentName = (req.body.studentName || '').trim();
+    const courseCode = (req.body.courseCode || '').trim().toUpperCase();
+    const date = (req.body.date || '').trim();
+    const status = req.body.status || 'Present';
+    const remarks = (req.body.remarks || '').trim();
+
+    if (!studentId || !studentName || !courseCode || !date) {
+      return res.status(400).json({
+        message: 'Student ID, Student Name, Course Code, and Date are required.',
+      });
+    }
+
+    const record = await Attendance.findOneAndUpdate(
+      { studentId, courseCode, date },
+      {
+        $set: {
+          studentId,
+          studentName,
+          courseCode,
+          date,
+          status,
+          remarks,
+        },
+      },
+      {
+        new: true,
+        upsert: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      }
+    );
+
     res.status(201).json(record);
   } catch (err) {
     res.status(400).json({ message: err.message });

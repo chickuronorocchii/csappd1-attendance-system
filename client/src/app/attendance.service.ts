@@ -14,14 +14,23 @@ export interface AttendanceRecord {
   remarks?: string;
 }
 
+export interface RosterStudent {
+  _id?: string;
+  studentId: string;
+  studentName: string;
+  courseCode: string;
+  isTransfer?: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class AttendanceService {
   private http = inject(HttpClient);
   private apiUrl = 'http://localhost:3000/api/attendance';
+  private studentsUrl = 'http://localhost:3000/api/students';
 
-  getRecords(courseCode?: string, status?: string): Observable<AttendanceRecord[]> {
+  getRecords(courseCode?: string, status?: string, date?: string): Observable<AttendanceRecord[]> {
     let params = new HttpParams();
     if (courseCode && courseCode.trim()) {
       params = params.set('courseCode', courseCode.trim());
@@ -29,7 +38,22 @@ export class AttendanceService {
     if (status && status !== 'All') {
       params = params.set('status', status);
     }
+    if (date && date.trim()) {
+      params = params.set('date', date.trim());
+    }
     return this.http.get<AttendanceRecord[]>(this.apiUrl, { params });
+  }
+
+  getStudents(courseCode?: string): Observable<RosterStudent[]> {
+    let params = new HttpParams();
+    if (courseCode && courseCode.trim()) {
+      params = params.set('courseCode', courseCode.trim());
+    }
+    return this.http.get<RosterStudent[]>(this.studentsUrl, { params });
+  }
+
+  enrollStudent(student: RosterStudent): Observable<RosterStudent> {
+    return this.http.post<RosterStudent>(this.studentsUrl, student);
   }
 
   createRecord(record: AttendanceRecord): Observable<AttendanceRecord> {

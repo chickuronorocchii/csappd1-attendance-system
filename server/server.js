@@ -4,6 +4,7 @@ import cors from 'cors';
 import mongoose from 'mongoose';
 import attendanceRoutes from './routes/attendanceRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import studentRoutes from './routes/studentRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -25,6 +26,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/students', studentRoutes);
 app.use('/api/attendance', attendanceRoutes);
 
 async function startServer() {
@@ -41,4 +43,4 @@ async function startServer() {
   }
 }
 
-startServer();  
+startServer();

@@ -14,6 +14,10 @@ interface AuthResponse {
   professor: ProfessorUser;
 }
 
+interface MessageResponse {
+  message: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
@@ -44,6 +48,14 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.apiUrl}/login`, payload).pipe(
       tap((res) => this.persistSession(res))
     );
+  }
+
+  forgotPassword(email: string) {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/forgot-password`, { email });
+  }
+
+  resetPassword(payload: { token: string; newPassword: string }) {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/reset-password`, payload);
   }
 
   logout() {

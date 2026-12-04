@@ -9,22 +9,26 @@
           ({{ auth.currentProfessor()?.department }})
         }
       </span>
-      <button type="button" class="btn ghost" (click)="logout()">Log Out</button>
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        @if (activeClass(); as currentClass) {
+          <button type="button" class="btn ghost" (click)="backToSubjectsAndSections()">
+            ← Subjects & Sections
+          </button>
+          <select
+            aria-label="Switch Subject and Section"
+            [ngModel]="currentClass.id"
+            (ngModelChange)="onSwitchActiveClass($event)"
+          >
+            @for (item of offerings(); track item.id) {
+              <option [value]="item.id">
+                {{ item.courseCode }} — {{ item.section }}
+              </option>
+            }
+          </select>
+        }
+        <button type="button" class="btn ghost" (click)="logout()">Log Out</button>
+      </div>
     </div>
-
-    <header class="header">
-      <div>
-        <h1>Student Attendance System</h1>
-        <p class="subtitle">CSAPPD1 • Angular + Express + MongoDB Atlas</p>
-      </div>
-      <div class="stats">
-        <div class="stat"><span>Total</span><strong>{{ summary().total }}</strong></div>
-        <div class="stat present"><span>Present</span><strong>{{ summary().present }}</strong></div>
-        <div class="stat late"><span>Late</span><strong>{{ summary().late }}</strong></div>
-        <div class="stat absent"><span>Absent</span><strong>{{ summary().absent }}</strong></div>
-        <div class="stat excused"><span>Excused</span><strong>{{ summary().excused }}</strong></div>
-      </div>
-    </header>
 
     @if (errorMessage()) {
       <div class="alert error">{{ errorMessage() }}</div>
@@ -33,158 +37,468 @@
       <div class="alert success">{{ successMessage() }}</div>
     }
 
-    <section class="card">
-      <h2>{{ editingId() ? 'Edit Attendance Record' : 'Log Attendance' }}</h2>
-      <form (ngSubmit)="saveRecord()" class="form-grid">
-        <label>
-          Student ID
-          <input
-            type="text"
-            name="studentId"
-            [(ngModel)]="formData.studentId"
-            placeholder="e.g. 20246992"
-            required
-          />
-        </label>
-
-        <label>
-          Student Name
-          <input
-            type="text"
-            name="studentName"
-            [(ngModel)]="formData.studentName"
-            placeholder="e.g. Zander Longno"
-            required
-          />
-        </label>
-
-        <label>
-          Course Code
-          <input
-            type="text"
-            name="courseCode"
-            [(ngModel)]="formData.courseCode"
-            placeholder="e.g. CSAPPD1"
-            required
-          />
-        </label>
-
-        <label>
-          Date
-          <input
-            type="date"
-            name="date"
-            [(ngModel)]="formData.date"
-            required
-          />
-        </label>
-
-        <label>
-          Status
-          <select name="status" [(ngModel)]="formData.status">
-            @for (st of statuses; track st) {
-              <option [value]="st">{{ st }}</option>
-            }
-          </select>
-        </label>
-
-        <label>
-          Remarks
-          <input
-            type="text"
-            name="remarks"
-            [(ngModel)]="formData.remarks"
-            placeholder="Optional note"
-          />
-        </label>
-
-        <div class="form-actions">
-          <button type="submit" class="btn primary">
-            {{ editingId() ? 'Update Record' : 'Add Record' }}
-          </button>
-          @if (editingId()) {
-            <button type="button" class="btn ghost" (click)="cancelEdit()">Cancel</button>
-          }
+    @if (!activeClass()) {
+      <header class="header">
+        <div>
+          <h1>Subjects & Sections</h1>
+          <p class="subtitle">
+            Add your subjects and sections first, then choose a class to open its attendance log and semester sheet.
+          </p>
         </div>
-      </form>
-    </section>
+      </header>
 
-    <section class="card">
-      <div class="toolbar">
-        <h2>Attendance Records</h2>
-        <div class="filters">
-          <input
-            type="text"
-            placeholder="Filter course (e.g. CSAPPD1)"
-            [ngModel]="filterCourse()"
-            (ngModelChange)="filterCourse.set($event); loadRecords()"
-          />
-          <select
-            [ngModel]="filterStatus()"
-            (ngModelChange)="filterStatus.set($event); loadRecords()"
-          >
-            <option value="All">All Statuses</option>
-            @for (st of statuses; track st) {
-              <option [value]="st">{{ st }}</option>
-            }
-          </select>
-          <button type="button" class="btn ghost" (click)="filterCourse.set(''); filterStatus.set('All'); loadRecords()">
-            Reset
-          </button>
-        </div>
-      </div>
+      <section class="card">
+        <h2>Add Subject & Section</h2>
+        <p class="subtitle">
+          Example: Subject Code <strong>CSAPPD1</strong>, Subject Title <strong>Application Development 1</strong>, Section <strong>BSIT-3A</strong>.
+        </p>
+        <form (ngSubmit)="addOffering()" class="form-grid">
+          <label>
+            Subject / Course Code
+            <input
+              type="text"
+              name="newCourseCode"
+              [ngModel]="newCourseCode()"
+              (ngModelChange)="newCourseCode.set($event)"
+              placeholder="e.g. CSAPPD1"
+              required
+            />
+          </label>
 
-      @if (loading()) {
-        <p class="empty">Loading attendance records...</p>
-      } @else if (records().length === 0) {
-        <p class="empty">No attendance records match the current filter.</p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Student ID</th>
-                <th>Name</th>
-                <th>Course</th>
-                <th>Date</th>
-                <th>Status</th>
-                <th>Remarks</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (rec of records(); track rec._id) {
+          <label>
+            Subject Title (Optional)
+            <input
+              type="text"
+              name="newSubjectName"
+              [ngModel]="newSubjectName()"
+              (ngModelChange)="newSubjectName.set($event)"
+              placeholder="e.g. Application Development 1"
+            />
+          </label>
+
+          <label>
+            Section
+            <input
+              type="text"
+              name="newSection"
+              [ngModel]="newSection()"
+              (ngModelChange)="newSection.set($event)"
+              placeholder="e.g. BSIT-3A"
+              required
+            />
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" class="btn primary">Add Subject & Section</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Your Classes ({{ offerings().length }})</h2>
+        @if (offerings().length === 0) {
+          <p class="empty">No subjects or sections added yet. Use the form above to add one.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td class="mono">{{ rec.studentId }}</td>
-                  <td>{{ rec.studentName }}</td>
-                  <td class="mono">{{ rec.courseCode }}</td>
-                  <td class="mono">{{ rec.date }}</td>
-                  <td>
-                    <select
-                      class="status-select"
-                      [class.s-present]="rec.status === 'Present'"
-                      [class.s-absent]="rec.status === 'Absent'"
-                      [class.s-late]="rec.status === 'Late'"
-                      [class.s-excused]="rec.status === 'Excused'"
-                      [ngModel]="rec.status"
-                      (ngModelChange)="quickStatusChange(rec, $event)"
-                    >
-                      @for (st of statuses; track st) {
-                        <option [value]="st">{{ st }}</option>
-                      }
-                    </select>
-                  </td>
-                  <td>{{ rec.remarks || '—' }}</td>
-                  <td class="actions-cell">
-                    <button type="button" class="btn small" (click)="startEdit(rec)">Edit</button>
-                    <button type="button" class="btn small danger" (click)="deleteRecord(rec)">Delete</button>
-                  </td>
+                  <th>Subject Code</th>
+                  <th>Subject Name</th>
+                  <th>Section</th>
+                  <th>Attendance</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (item of offerings(); track item.id) {
+                  <tr>
+                    <td class="mono"><strong>{{ item.courseCode }}</strong></td>
+                    <td>{{ item.subjectName }}</td>
+                    <td><span class="status-pill">{{ item.section }}</span></td>
+                    <td class="actions-cell">
+                      <button
+                        type="button"
+                        class="btn small primary"
+                        (click)="openAttendanceForClass(item)"
+                      >
+                        Open Attendance
+                      </button>
+                      <button
+                        type="button"
+                        class="btn small danger"
+                        (click)="removeOffering(item.id)"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    } @else {
+      <header class="header">
+        <div>
+          <h1>{{ activeClass()!.courseCode }} — {{ activeClass()!.section }}</h1>
+          <p class="subtitle">
+            {{ activeClass()!.subjectName }} • Angular + Express + MongoDB Atlas
+          </p>
         </div>
-      }
-    </section>
+        <div class="stats">
+          <div class="stat"><span>Total</span><strong>{{ summary().total }}</strong></div>
+          <div class="stat present"><span>Present</span><strong>{{ summary().present }}</strong></div>
+          <div class="stat late"><span>Late</span><strong>{{ summary().late }}</strong></div>
+          <div class="stat absent"><span>Absent</span><strong>{{ summary().absent }}</strong></div>
+          <div class="stat excused"><span>Excused</span><strong>{{ summary().excused }}</strong></div>
+        </div>
+      </header>
+
+      <section class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Attendance Log (Quick Roll Call)</h2>
+            <p class="subtitle">
+              Full semester roster for <strong>{{ activeClass()!.courseCode }} ({{ activeClass()!.section }})</strong> on <strong class="mono">{{ formatShortDate(sessionDate()) }}</strong> — students start as <strong>Unmarked</strong> until you click Present, Absent, Late, or Excused.
+            </p>
+          </div>
+          <div class="filters">
+            <input
+              type="date"
+              [ngModel]="sessionDate()"
+              (ngModelChange)="sessionDate.set($event); !editingSessionDate() && loadData()"
+            />
+            @if (!editingSessionDate()) {
+              <button
+                type="button"
+                class="btn ghost"
+                [title]="'Move saved records from ' + formatShortDate(sessionDate()) + ' to another date'"
+                (click)="startSessionDateEdit()"
+              >
+                Edit Date
+              </button>
+            } @else {
+              <button type="button" class="btn small primary" (click)="saveSessionDateChange()">
+                Save New Date
+              </button>
+              <button type="button" class="btn small ghost" (click)="cancelSessionDateEdit()">
+                Cancel
+              </button>
+            }
+            <select
+              [ngModel]="filterStatus()"
+              (ngModelChange)="filterStatus.set($event)"
+            >
+              <option value="All">All Statuses</option>
+              @for (st of statuses; track st) {
+                <option [value]="st">{{ st }}</option>
+              }
+            </select>
+            <button type="button" class="btn ghost" (click)="filterStatus.set('All'); loadData()">
+              Refresh Log
+            </button>
+          </div>
+        </div>
+
+        @if (editingSessionDate(); as origDate) {
+          <div class="alert success" style="margin-bottom: 1rem;">
+            Moving saved records for <strong>{{ sessionCourse() }}</strong> from
+            <strong class="mono">{{ formatShortDate(origDate) }}</strong> to the date selected above
+            (<strong class="mono">{{ formatShortDate(sessionDate()) }}</strong>). Click
+            <strong>Save New Date</strong> to apply.
+          </div>
+        }
+
+        @if (loading()) {
+          <p class="empty">Loading full semester roster and attendance log...</p>
+        } @else if (rollCallRows().length === 0) {
+          <p class="empty">
+            No students in this course yet. Use <strong>Enroll / Transfer Student</strong> below to add a student to the semester roster.
+          </p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student ID</th>
+                  <th>Student Name</th>
+                  <th>Course</th>
+                  <th>Date</th>
+                  <th>Current Status</th>
+                  <th>Mark Attendance</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rollCallRows(); track row.studentId + '-' + row.courseCode) {
+                  <tr>
+                    <td class="mono">{{ row.studentId }}</td>
+                    <td>
+                      <strong>{{ row.studentName }}</strong>
+                      @if (row.isTransfer) {
+                        <span class="badge">Transfer</span>
+                      }
+                    </td>
+                    <td class="mono">{{ row.courseCode }}</td>
+                    <td class="mono" [title]="row.date">{{ formatShortDate(row.date) }}</td>
+                    <td>
+                      <span class="status-pill">{{ row.status }}</span>
+                    </td>
+                    <td class="actions-cell">
+                      <button
+                        type="button"
+                        class="btn small"
+                        [class.primary]="row.status === 'Present'"
+                        (click)="markRollCall(row, 'Present')"
+                      >
+                        Present
+                      </button>
+                      <button
+                        type="button"
+                        class="btn small"
+                        [class.primary]="row.status === 'Absent'"
+                        (click)="markRollCall(row, 'Absent')"
+                      >
+                        Absent
+                      </button>
+                      <button
+                        type="button"
+                        class="btn small"
+                        [class.primary]="row.status === 'Late'"
+                        (click)="markRollCall(row, 'Late')"
+                      >
+                        Late
+                      </button>
+                      <button
+                        type="button"
+                        class="btn small"
+                        [class.primary]="row.status === 'Excused'"
+                        (click)="markRollCall(row, 'Excused')"
+                      >
+                        Excused
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Semester Attendance Sheet</h2>
+            <p class="subtitle">
+              Legend: <strong>P</strong> = Present, <strong>A</strong> = Absent, <strong>L</strong> = Late, <strong>E</strong> = Excused (click ✏️ on a date header to fix a wrong date, or click a cell to cycle P/A/L/E)
+            </p>
+          </div>
+        </div>
+
+        @if (editingColumn(); as colEdit) {
+          <div class="alert success" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem;">
+            <span>
+              Change column date for <strong>{{ colEdit.courseCode }}</strong> from
+              <strong class="mono">{{ formatShortDate(colEdit.oldDate) }}</strong>
+              ({{ colEdit.recordIds.length }} record(s)) to:
+            </span>
+            <input
+              type="date"
+              [ngModel]="colEdit.newDate"
+              (ngModelChange)="updateEditingColumnDate($event)"
+            />
+            <button type="button" class="btn small primary" (click)="saveEditedColumnDate()">
+              Apply to Column
+            </button>
+            <button type="button" class="btn small ghost" (click)="cancelEditColumnDate()">
+              Cancel
+            </button>
+          </div>
+        }
+
+        @if (editingCell(); as cellEdit) {
+          <div class="alert success" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem;">
+            <span>
+              Editing date for <strong>{{ cellEdit.studentName }}</strong> ({{ cellEdit.status }}) from
+              <strong class="mono">{{ formatShortDate(cellEdit.oldDate) }}</strong> to:
+            </span>
+            <input
+              type="date"
+              [ngModel]="cellEdit.newDate"
+              (ngModelChange)="updateEditingNewDate($event)"
+            />
+            <button type="button" class="btn small primary" (click)="saveEditedCellDate()">
+              Save Date
+            </button>
+            <button type="button" class="btn small ghost" (click)="cancelEditCellDate()">
+              Cancel
+            </button>
+          </div>
+        }
+
+        @if (sheetRows().length === 0 || sheetDays().length === 0) {
+          <p class="empty">
+            No attendance records found yet for this course. Log attendance on different dates to see date columns appear here.
+          </p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student Name</th>
+                  @for (day of sheetDays(); track day.date) {
+                    <th class="mono" [title]="day.date" style="white-space: nowrap;">
+                      <span>{{ day.label }}</span>
+                      <button
+                        type="button"
+                        class="btn small ghost"
+                        [title]="'Edit column date ' + day.label"
+                        (click)="startEditColumnDate(day)"
+                      >
+                        ✏️
+                      </button>
+                    </th>
+                  }
+                  <th>P</th>
+                  <th>A</th>
+                  <th>L</th>
+                  <th>E</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (student of sheetRows(); track student.studentId + '-' + student.courseCode) {
+                  <tr>
+                    <td>
+                      <strong>{{ student.studentName }}</strong>
+                      <span class="muted mono">({{ student.studentId }})</span>
+                    </td>
+                    @for (cell of student.cells; track cell.date) {
+                      <td style="text-align: center; white-space: nowrap;">
+                        <button
+                          type="button"
+                          class="btn small"
+                          [title]="cell.dateLabel + ' (' + cell.date + '): ' + cell.status"
+                          (click)="toggleSheetCell(student, cell)"
+                        >
+                          {{ cell.code }}
+                        </button>
+                        @if (cell.recordId && cell.status !== 'Unmarked') {
+                          <button
+                            type="button"
+                            class="btn small ghost"
+                            [title]="'Change date for ' + student.studentName + ' (' + cell.dateLabel + ')'"
+                            (click)="startEditCellDate(student, cell)"
+                          >
+                            📅
+                          </button>
+                        }
+                      </td>
+                    }
+                    <td class="mono"><strong>{{ student.presentCount }}</strong></td>
+                    <td class="mono">{{ student.absentCount }}</td>
+                    <td class="mono">{{ student.lateCount }}</td>
+                    <td class="mono">{{ student.excusedCount }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="card">
+        <h2>
+          {{ editingId() ? 'Edit Attendance Record' : 'Enroll / Transfer Student (New to Roster)' }}
+        </h2>
+        <p class="subtitle">
+          Use this form only for newly enrolled or transferred students so they join the roster and appear in the log above.
+        </p>
+        <form (ngSubmit)="saveRecord()" class="form-grid">
+          <label>
+            Student ID
+            <input
+              type="text"
+              name="studentId"
+              [(ngModel)]="formData.studentId"
+              placeholder="e.g. 20246992"
+              required
+            />
+          </label>
+
+          <label>
+            Student Name
+            <input
+              type="text"
+              name="studentName"
+              [(ngModel)]="formData.studentName"
+              placeholder="e.g. Zander Longno"
+              required
+            />
+          </label>
+
+          <label>
+            Course Code
+            <input
+              type="text"
+              name="courseCode"
+              [(ngModel)]="formData.courseCode"
+              placeholder="e.g. CSAPPD1"
+              required
+            />
+          </label>
+
+          <label>
+            Date
+            <input
+              type="date"
+              name="date"
+              [(ngModel)]="formData.date"
+              required
+            />
+          </label>
+
+          <label>
+            Initial Status
+            <select name="status" [(ngModel)]="formData.status">
+              @for (st of statuses; track st) {
+                <option [value]="st">{{ st }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Remarks
+            <input
+              type="text"
+              name="remarks"
+              [(ngModel)]="formData.remarks"
+              placeholder="e.g. Transferred from another section"
+            />
+          </label>
+
+          @if (!editingId()) {
+            <label class="checkbox-row">
+              <input
+                type="checkbox"
+                name="isTransferStudent"
+                [ngModel]="isTransferStudent()"
+                (ngModelChange)="isTransferStudent.set($event)"
+              />
+              Mark as Transferred Student
+            </label>
+          }
+
+          <div class="form-actions">
+            <button type="submit" class="btn primary">
+              {{ editingId() ? 'Update Record' : 'Add Enrolled / Transferred Student' }}
+            </button>
+            @if (editingId()) {
+              <button type="button" class="btn ghost" (click)="cancelEdit()">Cancel</button>
+            }
+          </div>
+        </form>
+      </section>
+    }
   </div>
 }

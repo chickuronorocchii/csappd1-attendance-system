@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import Professor from '../models/Professor.js';
@@ -80,6 +81,77 @@ router.post('/login', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ message: 'Login failed', error: err.message });
+  }
+});
+
+// POST /api/auth/forgot-password
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required.' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const professor = await Professor.findOne({ email: normalizedEmail });
+
+    if (!professor) {
+      return res.status(200).json({
+        message: 'If a professor account with that email exists, a reset token has been generated.',
+      });
+    }
+
+    const rawToken = crypto.randomBytes(24).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    professor.resetPasswordToken = hashedToken;
+    professor.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await professor.save();
+
+    console.log('\n[DEV PASSWORD RESET]');
+    console.log('Email:', professor.email);
+    console.log('Reset Token:', rawToken);
+    console.log('Expires in: 15 minutes\n');
+
+    res.status(200).json({
+      message: 'Reset token generated. Check your backend server console for the token.',
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Forgot password request failed', error: err.message });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+    if (!token || !newPassword) {
+      return res.status(400).json({ message: 'Token and new password are required.' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters.' });
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
+
+    const professor = await Professor.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() },
+    }).select('+password');
+
+    if (!professor) {
+      return res.status(400).json({ message: 'Reset token is invalid or has expired.' });
+    }
+
+    professor.password = await bcrypt.hash(newPassword, 12);
+    professor.resetPasswordToken = null;
+    professor.resetPasswordExpires = null;
+    await professor.save();
+
+    res.status(200).json({ message: 'Password reset successful. You can now log in.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Password reset failed', error: err.message });
   }
 });
 
