@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../environments/environment';
 
 export type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
 
@@ -27,8 +28,9 @@ export interface RosterStudent {
 })
 export class AttendanceService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:3000/api/attendance';
-  private studentsUrl = 'http://localhost:3000/api/students';
+  private baseUrl = environment.apiUrl.replace(/\/+$/, '');
+  private apiUrl = `${this.baseUrl}/api/attendance`;
+  private studentsUrl = `${this.baseUrl}/api/students`;
 
   getRecords(courseCode?: string, status?: string, date?: string): Observable<AttendanceRecord[]> {
     let params = new HttpParams();
